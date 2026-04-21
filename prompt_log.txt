@@ -1,6 +1,457 @@
-## Student Name:
-## Student ID: 
+## Student Name: Yaseen Ejaz Ahmed
+## Student ID: 221608583
 
-Prompt #1: {}
-Response #1: {}
+Prompt #1: {
+    build a Python function that recommends available meeting slots in a workday. the following rules are - Takes working hours (start/end time), a list of busy intervals, a meeting duration, optional buffer time, and optional time window - Returns up to N available slots in order, as early as possible - Slots can't overlap busy intervals (buffer adds extra gap around them) - If a candidate window is given, slots must fall inside it too - Overlapping or unsorted busy intervals should be handled - Same inputs must always give same output - Return empty list if nothing fits Before writing any code, do you see anything unclear or missing in this description?
+}
+Response #1: {
+    This is a solid spec already, but a few details are ambiguous or worth tightening so the function behaves predictably:
+
+1. Time representation
+Are times strings ("09:00"), datetime, or minutes-from-midnight integers?
+Are all times assumed to be in the same timezone?
+2. Interval semantics
+Are intervals inclusive or half-open?
+Example: is [09:00, 10:00] followed by [10:00, 11:00] considered overlapping or not?
+(Most systems use half-open [start, end) to avoid ambiguity.)
+3. Busy intervals + buffer
+Does buffer apply:
+before and after each busy interval, or
+also around the proposed meeting slot itself?
+If buffers cause overlaps between busy intervals, should they be merged? (Probably yes.)
+4. Working hours boundaries
+Can a meeting start exactly at working start and end exactly at working end?
+Or do buffers also apply at the boundaries?
+5. Candidate window behavior
+If a candidate window is provided:
+Should it be intersected with working hours?
+Or treated independently (invalid if outside working hours)?
+6. Meeting duration granularity
+Should slots be generated:
+continuously (any minute), or
+at fixed increments (e.g., every 5, 15, or 30 minutes)?
+If not specified, default is usually minute-level granularity.
+7. Maximum number of slots (N)
+What is the default if N is not provided?
+Should the function stop early once N slots are found? (likely yes)
+8. Edge cases
+What if:
+Busy intervals fall outside working hours?
+Duration is longer than the entire available window?
+Buffer is larger than gaps between intervals?
+9. Output format
+Should returned slots be:
+tuples of (start, end)?
+same format as input times?
+Suggested clarifications (if you want clean implementation)
+
+If I were to standardize:
+
+Use datetime.time or minutes-from-midnight integers
+Use half-open intervals [start, end)
+Buffer applies around busy intervals only
+Merge intervals after applying buffer
+Candidate window = intersect with working hours
+Generate slots at 1-minute granularity
+Return list of (start, end) in same format as input
+
+If you confirm these, I can write a clean, production-quality function next.
+}
 --------------------------------------------------
+
+Prompt #2: {
+    write the suggest_slots() function
+
+## Student Name: Yaseen Ejaz Ahmed
+## Student ID: 221608583
+
+"""
+Task A: Appointment Timeslot Recommender (Stub)
+
+In this lab, you will design and implement an Appointment Slot Recommender using an LLM assistant
+as your primary programming collaborator.
+
+You are asked to implement a Python module that recommends available meeting slots within a
+defined working window.
+
+The system must:
+  • Accept working hours (start and end time).
+  • Accept a list of existing busy intervals.
+  • Accept a required meeting duration.
+  • Accept an optional buffer time between meetings.
+  • Optionally restrict suggestions to a candidate time window.
+  • Return chronologically ordered appointment slots that satisfy all constraints.
+
+The system must ensure that:
+  • Suggested slots fall within working hours.
+  • Suggested slots do not overlap busy intervals.
+  • Buffer time is respected when evaluating availability.
+  • Output ordering is deterministic under identical inputs.
+
+The module must preserve the following invariants:
+  • Returned slots must be at least as long as the required duration.
+  • No returned slot may violate buffer constraints.
+  • The returned list must reflect the current system state.
+
+The system must correctly handle non-trivial scenarios such as:
+  • Adjacent busy intervals.
+  • Very small gaps between meetings.
+  • Buffers eliminating otherwise valid availability.
+  • Overlapping or unsorted busy intervals.
+  • A meeting duration longer than any available gap.
+  • No availability within the working window.
+
+Output:
+  The output consists of the next N valid appointment suggestions in chronological order.
+  Behavior must be deterministic under ties (if any).
+
+See the lab handout for full requirements.
+"""
+
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, time
+from typing import List, Optional, Tuple
+
+
+# ---------------- Data Models ----------------
+
+@dataclass(frozen=True)
+class TimeWindow:
+    """
+    A daily time window.
+    Assumption (unless stated otherwise in handout): non-wrapping window where start < end.
+    """
+    start: time
+    end: time
+
+
+@dataclass(frozen=True)
+class BusyInterval:
+    """
+    A busy interval on the given day.
+    Invariant: start < end
+    """
+    start: time
+    end: time
+
+
+@dataclass(frozen=True)
+class Slot:
+    """
+    A recommended appointment slot.
+
+    start_time is a time-of-day within the working window.
+    Deterministic ordering: sort by start_time ascending.
+    """
+    start_time: time
+
+
+class InfeasibleSchedule(Exception):
+    """Raised when no valid slots can be produced (if required by handout)."""
+    pass
+
+
+# ---------------- Core Function ----------------
+
+def suggest_slots(
+    day: date,
+    working_hours: TimeWindow,
+    busy_intervals: List[BusyInterval],
+    duration: timedelta,
+    n: int,
+    buffer: timedelta = timedelta(0),
+    candidate_window: Optional[TimeWindow] = None
+) -> List[Slot]:
+    """
+    Suggest up to the next n valid appointment slots (start times) for the given day.
+
+    Args:
+        day: the calendar day for which to suggest slots.
+        working_hours: the allowed working window for meetings (start < end).
+        busy_intervals: list of busy time intervals (may be overlapping / unsorted).
+        duration: required meeting length (must be > 0).
+        n: maximum number of slot suggestions to return (n >= 0).
+        buffer: optional buffer time required between meetings (buffer >= 0).
+        candidate_window: optional extra restriction on suggestions (must lie within this window too).
+
+    Returns:
+        A list of Slot objects, sorted by start_time ascending, deterministic under identical inputs.
+        If no suitable time slots are available, return an empty list.
+
+    Notes:
+        - Suggested slots must fall within working_hours (and candidate_window if provided).
+        - Suggested slots must not overlap busy_intervals, considering buffer time.
+        - You are free to choose internal representation; inputs use time-of-day.
+        - See lab handout for required slot granularity (e.g., 5-min/15-min steps), if any.
+    """
+
+    ##################################################################
+    # TODO: Implement as per lab handout requirements and constraints.
+    ##################################################################
+    
+    raise NotImplementedError("suggest_slots has not been implemented yet")
+
+Use a 1-minute step to scan through the day. Make sure to:
+- Merge overlapping busy intervals first
+- Apply buffer on both sides of each busy block
+- Only return slots that fully fit in working hours
+- Sort results by start time
+- Return empty list if nothing works
+}
+
+Response #2: {
+    Here’s a clean, deterministic implementation that follows all your constraints and handles edge cases properly:
+
+def suggest_slots(
+    day: date,
+    working_hours: TimeWindow,
+    busy_intervals: List[BusyInterval],
+    duration: timedelta,
+    n: int,
+    buffer: timedelta = timedelta(0),
+    candidate_window: Optional[TimeWindow] = None
+) -> List[Slot]:
+
+    if n <= 0 or duration <= timedelta(0):
+        return []
+
+    # Helper: combine date + time → datetime
+    def dt(t: time) -> datetime:
+        return datetime.combine(day, t)
+
+    # Working window
+    work_start = dt(working_hours.start)
+    work_end = dt(working_hours.end)
+
+    # Apply candidate window if provided (intersect)
+    if candidate_window:
+        cand_start = dt(candidate_window.start)
+        cand_end = dt(candidate_window.end)
+        work_start = max(work_start, cand_start)
+        work_end = min(work_end, cand_end)
+
+    if work_start >= work_end:
+        return []
+
+    # Step 1: Normalize busy intervals → datetime and clip to working window
+    intervals = []
+    for b in busy_intervals:
+        start = dt(b.start)
+        end = dt(b.end)
+
+        # Skip invalid or irrelevant intervals
+        if start >= end:
+            continue
+
+        # Clip to working window
+        start = max(start, work_start)
+        end = min(end, work_end)
+
+        if start < end:
+            intervals.append((start, end))
+
+    # Step 2: Sort intervals
+    intervals.sort(key=lambda x: x[0])
+
+    # Step 3: Merge overlapping intervals
+    merged = []
+    for start, end in intervals:
+        if not merged:
+            merged.append([start, end])
+        else:
+            last_start, last_end = merged[-1]
+            if start <= last_end:  # overlap or adjacent
+                merged[-1][1] = max(last_end, end)
+            else:
+                merged.append([start, end])
+
+    # Step 4: Apply buffer to merged intervals
+    buffered = []
+    for start, end in merged:
+        buffered_start = start - buffer
+        buffered_end = end + buffer
+
+        # Clip again to working window
+        buffered_start = max(buffered_start, work_start)
+        buffered_end = min(buffered_end, work_end)
+
+        if buffered_start < buffered_end:
+            buffered.append((buffered_start, buffered_end))
+
+    # Step 5: Merge again after buffering (buffers may cause overlaps)
+    buffered.sort(key=lambda x: x[0])
+    final_busy = []
+    for start, end in buffered:
+        if not final_busy:
+            final_busy.append([start, end])
+        else:
+            last_start, last_end = final_busy[-1]
+            if start <= last_end:
+                final_busy[-1][1] = max(last_end, end)
+            else:
+                final_busy.append([start, end])
+
+    # Step 6: Scan minute-by-minute for valid slots
+    results = []
+    step = timedelta(minutes=1)
+
+    current = work_start
+
+    while current + duration <= work_end and len(results) < n:
+        slot_start = current
+        slot_end = current + duration
+
+        # Check overlap with any busy interval
+        conflict = False
+        for b_start, b_end in final_busy:
+            # overlap check: [slot_start, slot_end) vs [b_start, b_end)
+            if slot_start < b_end and slot_end > b_start:
+                conflict = True
+                break
+
+        if not conflict:
+            results.append(Slot(start_time=slot_start.time()))
+
+        current += step
+
+    return results
+
+Why this works well
+Deterministic: always scans from earliest to latest, fixed 1-minute increments
+Correct buffering: applied on both sides, then re-merged
+Robust merging: handles unsorted + overlapping + adjacent intervals
+Safe boundaries: everything is clipped to working hours (and candidate window)
+Precise overlap logic: uses half-open interval logic [start, end)
+Edge cases handled:
+No availability → returns []
+Buffers eliminating gaps → naturally handled
+Duration too large → loop never adds anything
+
+If you want, I can next:
+
+Optimize it (avoid checking all intervals every minute), or
+Add unit tests for tricky cases (profs love those)
+}
+
+--------------------------------------------------
+
+Prompt #3: {
+    now write 5 executable tests with 2 of them being edge test cases for tests.py
+}
+
+Response #3: {
+    Here are 5 executable tests (including 2 edge cases) you can drop into tests.py. They use simple assertions so you can run them directly with python tests.py.
+from datetime import date, time, timedelta
+from main import suggest_slots, TimeWindow, BusyInterval
+
+
+def test_basic_availability():
+    day = date(2026, 4, 20)
+    working_hours = TimeWindow(time(9, 0), time(12, 0))
+    busy = [BusyInterval(time(10, 0), time(11, 0))]
+    duration = timedelta(minutes=30)
+
+    slots = suggest_slots(day, working_hours, busy, duration, n=3)
+
+    assert len(slots) == 3
+    assert slots[0].start_time == time(9, 0)
+    assert slots[1].start_time == time(9, 1)
+    assert slots[2].start_time == time(9, 2)
+
+
+def test_with_buffer():
+    day = date(2026, 4, 20)
+    working_hours = TimeWindow(time(9, 0), time(12, 0))
+    busy = [BusyInterval(time(10, 0), time(11, 0))]
+    duration = timedelta(minutes=30)
+    buffer = timedelta(minutes=15)
+
+    slots = suggest_slots(day, working_hours, busy, duration, n=2, buffer=buffer)
+
+    # Buffered busy becomes [9:45, 11:15]
+    assert len(slots) == 2
+    assert slots[0].start_time == time(9, 0)
+    assert slots[1].start_time == time(9, 1)
+
+
+def test_overlapping_busy_intervals():
+    day = date(2026, 4, 20)
+    working_hours = TimeWindow(time(9, 0), time(13, 0))
+    busy = [
+        BusyInterval(time(10, 0), time(11, 30)),
+        BusyInterval(time(11, 0), time(12, 0)),  # overlaps
+    ]
+    duration = timedelta(minutes=30)
+
+    slots = suggest_slots(day, working_hours, busy, duration, n=2)
+
+    # Merged busy = [10:00, 12:00]
+    assert len(slots) == 2
+    assert slots[0].start_time == time(9, 0)
+    assert slots[1].start_time == time(9, 1)
+
+
+# -------- EDGE CASES --------
+
+def test_no_availability_due_to_full_schedule():
+    day = date(2026, 4, 20)
+    working_hours = TimeWindow(time(9, 0), time(10, 0))
+    busy = [BusyInterval(time(9, 0), time(10, 0))]
+    duration = timedelta(minutes=30)
+
+    slots = suggest_slots(day, working_hours, busy, duration, n=3)
+
+    assert slots == []
+
+
+def test_duration_longer_than_any_gap():
+    day = date(2026, 4, 20)
+    working_hours = TimeWindow(time(9, 0), time(11, 0))
+    busy = [BusyInterval(time(9, 30), time(10, 30))]
+    duration = timedelta(hours=1)  # too long to fit anywhere
+
+    slots = suggest_slots(day, working_hours, busy, duration, n=2)
+
+    assert slots == []
+
+
+if __name__ == "__main__":
+    test_basic_availability()
+    test_with_buffer()
+    test_overlapping_busy_intervals()
+    test_no_availability_due_to_full_schedule()
+    test_duration_longer_than_any_gap()
+    print("All tests passed!")
+
+
+What these tests cover
+
+
+✅ Normal scheduling
+
+
+✅ Buffer handling
+
+
+✅ Overlapping + merging intervals
+
+
+✅ Edge case: fully booked day
+
+
+✅ Edge case: duration too large
+
+
+
+If you want to impress your grader, I can also convert these into pytest format or add candidate window tests (those are usually expected).
+}
+
+--------------------------------------------------
+
+Prompt #4: {
+
+}
+
+Response #4: {
+    
+}

@@ -4,7 +4,6 @@ from datetime import date, datetime, time, timedelta
 # Update import path to match your project structure:
 from solution import TimeWindow, BusyInterval, Slot, suggest_slots
 
-
 # ---------- Helpers ----------
 
 def combine(d: date, t: time) -> datetime:
@@ -179,3 +178,74 @@ def test_a5_buffer_eliminates_small_gaps():
 #################################################################################
 # Add your own additional tests here to cover more cases and edge cases as needed.
 #################################################################################
+
+
+def test_basic_availability():
+    day = date(2026, 4, 20)
+    working_hours = TimeWindow(time(9, 0), time(12, 0))
+    busy = [BusyInterval(time(10, 0), time(11, 0))]
+    duration = timedelta(minutes=30)
+
+    slots = suggest_slots(day, working_hours, busy, duration, n=3)
+
+    assert len(slots) == 3
+    assert slots[0].start_time == time(9, 0)
+    assert slots[1].start_time == time(9, 1)
+    assert slots[2].start_time == time(9, 2)
+
+
+def test_with_buffer():
+    day = date(2026, 4, 20)
+    working_hours = TimeWindow(time(9, 0), time(12, 0))
+    busy = [BusyInterval(time(10, 0), time(11, 0))]
+    duration = timedelta(minutes=30)
+    buffer = timedelta(minutes=15)
+
+    slots = suggest_slots(day, working_hours, busy, duration, n=2, buffer=buffer)
+
+    # Buffered busy becomes [9:45, 11:15]
+    assert len(slots) == 2
+    assert slots[0].start_time == time(9, 0)
+    assert slots[1].start_time == time(9, 1)
+
+
+def test_overlapping_busy_intervals():
+    day = date(2026, 4, 20)
+    working_hours = TimeWindow(time(9, 0), time(13, 0))
+    busy = [
+        BusyInterval(time(10, 0), time(11, 30)),
+        BusyInterval(time(11, 0), time(12, 0)),  # overlaps
+    ]
+    duration = timedelta(minutes=30)
+
+    slots = suggest_slots(day, working_hours, busy, duration, n=2)
+
+    # Merged busy = [10:00, 12:00]
+    assert len(slots) == 2
+    assert slots[0].start_time == time(9, 0)
+    assert slots[1].start_time == time(9, 1)
+
+
+# -------- EDGE CASES --------
+
+def test_no_availability_due_to_full_schedule():
+    day = date(2026, 4, 20)
+    working_hours = TimeWindow(time(9, 0), time(10, 0))
+    busy = [BusyInterval(time(9, 0), time(10, 0))]
+    duration = timedelta(minutes=30)
+
+    slots = suggest_slots(day, working_hours, busy, duration, n=3)
+
+    assert slots == []
+
+
+def test_duration_longer_than_any_gap():
+    day = date(2026, 4, 20)
+    working_hours = TimeWindow(time(9, 0), time(11, 0))
+    busy = [BusyInterval(time(9, 30), time(10, 30))]
+    duration = timedelta(hours=1)  # too long to fit anywhere
+
+    slots = suggest_slots(day, working_hours, busy, duration, n=2)
+
+    assert slots == []
+

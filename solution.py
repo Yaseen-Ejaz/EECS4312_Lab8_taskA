@@ -1,5 +1,5 @@
-## Student Name:
-## Student ID:
+## Student Name: Yaseen Ejaz Ahmed
+## Student ID: 221608583
 
 """
 Task A: Appointment Timeslot Recommender (Stub)
@@ -98,31 +98,107 @@ def suggest_slots(
     buffer: timedelta = timedelta(0),
     candidate_window: Optional[TimeWindow] = None
 ) -> List[Slot]:
-    """
-    Suggest up to the next n valid appointment slots (start times) for the given day.
 
-    Args:
-        day: the calendar day for which to suggest slots.
-        working_hours: the allowed working window for meetings (start < end).
-        busy_intervals: list of busy time intervals (may be overlapping / unsorted).
-        duration: required meeting length (must be > 0).
-        n: maximum number of slot suggestions to return (n >= 0).
-        buffer: optional buffer time required between meetings (buffer >= 0).
-        candidate_window: optional extra restriction on suggestions (must lie within this window too).
+    if n <= 0 or duration <= timedelta(0):
+        return []
 
-    Returns:
-        A list of Slot objects, sorted by start_time ascending, deterministic under identical inputs.
-        If no suitable time slots are available, return an empty list.
+    # Helper: combine date + time → datetime
+    def dt(t: time) -> datetime:
+        return datetime.combine(day, t)
 
-    Notes:
-        - Suggested slots must fall within working_hours (and candidate_window if provided).
-        - Suggested slots must not overlap busy_intervals, considering buffer time.
-        - You are free to choose internal representation; inputs use time-of-day.
-        - See lab handout for required slot granularity (e.g., 5-min/15-min steps), if any.
-    """
+    # Working window
+    work_start = dt(working_hours.start)
+    work_end = dt(working_hours.end)
 
-    ##################################################################
-    # TODO: Implement as per lab handout requirements and constraints.
-    ##################################################################
-    
-    raise NotImplementedError("suggest_slots has not been implemented yet")
+    # Apply candidate window if provided (intersect)
+    if candidate_window:
+        cand_start = dt(candidate_window.start)
+        cand_end = dt(candidate_window.end)
+        work_start = max(work_start, cand_start)
+        work_end = min(work_end, cand_end)
+
+    if work_start >= work_end:
+        return []
+
+    # Step 1: Normalize busy intervals → datetime and clip to working window
+    intervals = []
+    for b in busy_intervals:
+        start = dt(b.start)
+        end = dt(b.end)
+
+        # Skip invalid or irrelevant intervals
+        if start >= end:
+            continue
+
+        # Clip to working window
+        start = max(start, work_start)
+        end = min(end, work_end)
+
+        if start < end:
+            intervals.append((start, end))
+
+    # Step 2: Sort intervals
+    intervals.sort(key=lambda x: x[0])
+
+    # Step 3: Merge overlapping intervals
+    merged = []
+    for start, end in intervals:
+        if not merged:
+            merged.append([start, end])
+        else:
+            last_start, last_end = merged[-1]
+            if start <= last_end:  # overlap or adjacent
+                merged[-1][1] = max(last_end, end)
+            else:
+                merged.append([start, end])
+
+    # Step 4: Apply buffer to merged intervals
+    buffered = []
+    for start, end in merged:
+        buffered_start = start - buffer
+        buffered_end = end + buffer
+
+        # Clip again to working window
+        buffered_start = max(buffered_start, work_start)
+        buffered_end = min(buffered_end, work_end)
+
+        if buffered_start < buffered_end:
+            buffered.append((buffered_start, buffered_end))
+
+    # Step 5: Merge again after buffering (buffers may cause overlaps)
+    buffered.sort(key=lambda x: x[0])
+    final_busy = []
+    for start, end in buffered:
+        if not final_busy:
+            final_busy.append([start, end])
+        else:
+            last_start, last_end = final_busy[-1]
+            if start <= last_end:
+                final_busy[-1][1] = max(last_end, end)
+            else:
+                final_busy.append([start, end])
+
+    # Step 6: Scan minute-by-minute for valid slots
+    results = []
+    step = timedelta(minutes=1)
+
+    current = work_start
+
+    while current + duration <= work_end and len(results) < n:
+        slot_start = current
+        slot_end = current + duration
+
+        # Check overlap with any busy interval
+        conflict = False
+        for b_start, b_end in final_busy:
+            # overlap check: [slot_start, slot_end) vs [b_start, b_end)
+            if slot_start < b_end and slot_end > b_start:
+                conflict = True
+                break
+
+        if not conflict:
+            results.append(Slot(start_time=slot_start.time()))
+
+        current += step
+
+    return results
