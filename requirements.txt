@@ -155,4 +155,16 @@ FR6 -> C1, C7 -> AC2
 
 ## Revision Notes
 
+Revision Note 1
+Requirement updated: Added C9 - intervals treated as [start, end)
+Reason: GPT identified ambiguity in overlap boundary handling.
+Action: Clarified that slot end touching busy start counts as conflict.
+Triggered by: LLM feedback
+
+Revision Note 2
+Requirement updated: Added C10, effective search window is intersection
+Reason: candidate_window interaction with working_hours was unclear.
+Action: Documented that the system intersects both windows.
+Triggered by: LLM feedback
+
 

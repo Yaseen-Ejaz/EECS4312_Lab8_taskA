@@ -1,5 +1,5 @@
-## Student Name:
-## Student ID:
+## Student Name: Yaseen Ejaz Ahmed
+## Student ID: 221608583
 
 """
 Task A: Appointment Timeslot Recommender (Stub)
@@ -98,31 +98,84 @@ def suggest_slots(
     buffer: timedelta = timedelta(0),
     candidate_window: Optional[TimeWindow] = None
 ) -> List[Slot]:
-    """
-    Suggest up to the next n valid appointment slots (start times) for the given day.
 
-    Args:
-        day: the calendar day for which to suggest slots.
-        working_hours: the allowed working window for meetings (start < end).
-        busy_intervals: list of busy time intervals (may be overlapping / unsorted).
-        duration: required meeting length (must be > 0).
-        n: maximum number of slot suggestions to return (n >= 0).
-        buffer: optional buffer time required between meetings (buffer >= 0).
-        candidate_window: optional extra restriction on suggestions (must lie within this window too).
+    # Early exit for n = 0 or non-positive duration
+    if n <= 0 or duration <= timedelta(0):
+        return []
 
-    Returns:
-        A list of Slot objects, sorted by start_time ascending, deterministic under identical inputs.
-        If no suitable time slots are available, return an empty list.
+    # Helper to convert time -> datetime
+    def to_dt(t: time) -> datetime:
+        return datetime.combine(day, t)
 
-    Notes:
-        - Suggested slots must fall within working_hours (and candidate_window if provided).
-        - Suggested slots must not overlap busy_intervals, considering buffer time.
-        - You are free to choose internal representation; inputs use time-of-day.
-        - See lab handout for required slot granularity (e.g., 5-min/15-min steps), if any.
-    """
+    # Build working window
+    work_start = to_dt(working_hours.start)
+    work_end = to_dt(working_hours.end)
 
-    ##################################################################
-    # TODO: Implement as per lab handout requirements and constraints.
-    ##################################################################
-    
-    raise NotImplementedError("suggest_slots has not been implemented yet")
+    if work_start >= work_end:
+        return []
+
+    # Apply candidate window intersection if provided
+    if candidate_window:
+        cand_start = to_dt(candidate_window.start)
+        cand_end = to_dt(candidate_window.end)
+
+        # Intersection
+        work_start = max(work_start, cand_start)
+        work_end = min(work_end, cand_end)
+
+        if work_start >= work_end:
+            return []
+
+    # Normalize busy intervals: convert, apply buffer, clip to working window
+    normalized_busy = []
+    for b in busy_intervals:
+        b_start = to_dt(b.start) - buffer
+        b_end = to_dt(b.end) + buffer
+
+        # Clip to working window
+        b_start = max(b_start, work_start)
+        b_end = min(b_end, work_end)
+
+        if b_start < b_end:
+            normalized_busy.append((b_start, b_end))
+
+    # Sort and merge busy intervals
+    normalized_busy.sort(key=lambda x: x[0])
+    merged_busy = []
+
+    for interval in normalized_busy:
+        if not merged_busy:
+            merged_busy.append(interval)
+        else:
+            last_start, last_end = merged_busy[-1]
+            curr_start, curr_end = interval
+
+            # Merge if overlapping or adjacent
+            if curr_start <= last_end:
+                merged_busy[-1] = (last_start, max(last_end, curr_end))
+            else:
+                merged_busy.append(interval)
+
+    # Function to check if a slot overlaps any busy interval
+    def is_available(start_dt: datetime, end_dt: datetime) -> bool:
+        for b_start, b_end in merged_busy:
+            # Overlap condition for [start, end)
+            if not (end_dt <= b_start or start_dt >= b_end):
+                return False
+        return True
+
+    # Generate slots with 1-minute granularity
+    results = []
+    current = work_start
+
+    while current + duration <= work_end:
+        end_time = current + duration
+
+        if is_available(current, end_time):
+            results.append(Slot(start_time=current.time()))
+            if len(results) >= n:
+                break
+
+        current += timedelta(minutes=1)
+
+    return results

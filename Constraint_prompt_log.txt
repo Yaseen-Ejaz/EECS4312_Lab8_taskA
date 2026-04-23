@@ -1,6 +1,5 @@
-## Student Name:
-## Student ID: 
+## Student Name: Yaseen Ejaz Ahmed
+## Student ID: 221608583
 
-Prompt #1: {}
-Response #1: {}
---------------------------------------------------
+No LLM assistance was used during the persona interpretation and 
+constraint derivation stage (Task 3).

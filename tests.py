@@ -179,3 +179,111 @@ def test_a5_buffer_eliminates_small_gaps():
 #################################################################################
 # Add your own additional tests here to cover more cases and edge cases as needed.
 #################################################################################
+
+
+
+def test_no_busy_intervals_returns_n_slots():
+    day = date(2026, 1, 1)
+    working_hours = TimeWindow(start=time(9, 0), end=time(17, 0))
+    
+    result = suggest_slots(
+        day=day,
+        working_hours=working_hours,
+        busy_intervals=[],
+        duration=timedelta(minutes=30),
+        n=5
+    )
+
+    assert len(result) == 5
+    assert result == sorted(result, key=lambda s: s.start_time)
+
+
+def test_deterministic_output():
+    day = date(2026, 1, 1)
+    working_hours = TimeWindow(start=time(9, 0), end=time(12, 0))
+
+    busy = [
+        BusyInterval(start=time(10, 0), end=time(10, 30))
+    ]
+
+    result1 = suggest_slots(
+        day, working_hours, busy, timedelta(minutes=30), 5
+    )
+    result2 = suggest_slots(
+        day, working_hours, busy, timedelta(minutes=30), 5
+    )
+
+    assert result1 == result2
+
+
+def test_merging_overlapping_busy_intervals():
+    day = date(2026, 1, 1)
+    working_hours = TimeWindow(start=time(9, 0), end=time(13, 0))
+
+    busy = [
+        BusyInterval(start=time(10, 0), end=time(11, 0)),
+        BusyInterval(start=time(10, 30), end=time(11, 30)),  # overlaps
+    ]
+
+    result = suggest_slots(
+        day, working_hours, busy, timedelta(minutes=30), 10
+    )
+
+    # Ensure no slot overlaps merged interval [10:00–11:30]
+    for slot in result:
+        assert not (time(10, 0) <= slot.start_time < time(11, 30))
+
+
+def test_candidate_window_restriction():
+    day = date(2026, 1, 1)
+    working_hours = TimeWindow(start=time(9, 0), end=time(17, 0))
+    candidate_window = TimeWindow(start=time(13, 0), end=time(15, 0))
+
+    result = suggest_slots(
+        day,
+        working_hours,
+        [],
+        timedelta(minutes=30),
+        10,
+        candidate_window=candidate_window
+    )
+
+    for slot in result:
+        assert time(13, 0) <= slot.start_time < time(15, 0)
+
+
+# -------- EDGE CASES --------
+
+def test_buffer_eliminates_all_slots():
+    day = date(2026, 1, 1)
+    working_hours = TimeWindow(start=time(9, 0), end=time(11, 0))
+
+    busy = [
+        BusyInterval(start=time(10, 0), end=time(10, 30))
+    ]
+
+    result = suggest_slots(
+        day,
+        working_hours,
+        busy,
+        timedelta(minutes=30),
+        5,
+        buffer=timedelta(minutes=45)  # large buffer kills availability
+    )
+
+    assert result == []
+
+
+def test_n_zero_returns_empty():
+    day = date(2026, 1, 1)
+    working_hours = TimeWindow(start=time(9, 0), end=time(17, 0))
+
+    result = suggest_slots(
+        day,
+        working_hours,
+        [],
+        timedelta(minutes=30),
+        0
+    )
+
+    assert result == []
