@@ -1,4 +1,158 @@
-## Student Name:
-## Student ID: 
+## Student Name: Yaseen Ejaz Ahmed
+## Student ID: 221608583
 
-Requirements #1:
+## 1. Problem Understanding
+
+System purpose:
+  Recommend available appointment slots within a defined working window,
+  avoidingg busy intervals and respecting buffer time and duration constraints.
+
+Inputs to the system:
+  - day: the calendar date (date)
+  - working_hours: a TimeWindow with start and end time
+  - busy_intervals: a lisst of BusyInterval objects (may be unsorted or overlapping)
+  - duration: required meeting length (timedelta, must be > 0)
+  - n: max number of slots to return (int, >= 0)
+  - buffer: optional gap around busy intervals (timedelta, >= 0, default 0)
+  - candidate_window: optional TimeWindow to further restrict results
+
+Outputs produced by the system:
+  A list of Slot objects sorted by start_time ascending.
+  At most n items. Empty list if no valid slots exist.
+
+Primary goal of the system:
+  Return the earliest n valid appointment start times that fit within
+  working hours, avoid busy intervals (plus buffers), and satisfy all constraints.
+
+
+## 2. Assumptions
+
+A1: Working hours do not wrap past midnight (no 22:00-06:00 windows).
+A2: The day parameter is used only for datetime arithmetic. No weekday rulyes apply.
+A3: A slot end time touching a busy interval start is treated as a conflict.
+A4: Busy intervals outside working hours are clipped and ignored.
+A5: The candidate_window, if given, must lie within working_hours.
+A6: The function is stateless. No state is stored between calls.
+
+
+## 3. Functional Requirements
+
+FR1: The system must accept working_hours and only suggest slots within that window.
+     Derived from C1 (Jane, predictable ordering).
+
+FR2: The system must merge overlapping and unsorted busy intervals before computing free slots.
+     Derived from C3 (Jane, automatic conflict resolution).
+
+FR3: The system must apply buffer symmetrically before and after each merged busy interval.
+     Derived from C8 (Mo, predictable rejections).
+
+FR4: The system must return at most n slots sorted by start_time ascending.
+     Derived from C4 (Jane, concise output) and C5 (Mo, deterministic ordering).
+
+FR5: The system must return an empty list when no valid slots exist.
+     Derived from C6 (Mo, no silent failure).
+
+FR6: The system must produce identical output for identical inputs.
+     Derived from C7 (Mo, consistent boundary behavior).
+
+
+## 4. System Constraints
+
+C1: Results must be sorted by start_time ascending and identical across repeated calls.
+    Derived from persona attribute: Jane, "predictable and stable ordering"
+
+C2: No duplicate start_times in the result list.
+    Derived from persona attribute: Jane, "no duplicate system messages"
+
+C3: Overlapping or unsorted busy intervals must be merged before slot computation.
+    Derived from persona attribute: Jane, "trusts system to resolve conflicts automatically"
+
+C4: Result list must contain at most n slots.
+    Derived from persona attribute: Jane, "prefers concise output"
+
+C5: When multiple valid slots exist, always return the earliest ones first.
+    Derived from persona attribute: Jane, "deterministic behavior under ties"
+
+C6: When no slots exist, return an empty list. Do not raise an exception.
+    Derived from persona attribute: Mo, "explicitly handle edge cases"
+
+C7: Identical inputs must always produce identical outputs including edge cases.
+    Derived from persona attribute: Mo, "consistent responses across boundary scenarios"
+
+C8: Buffer must be applied symmetrically on both sides of every busy interval.
+    Derived from persona attribute: Mo, "predictable reason for slot rejection"
+
+C9: working_hours.start must be before working_hours.end.
+C10: duration must be greater than zero.
+
+## 5. Acceptance Criteria
+
+AC1: Given no busy intervals, working 9-17, duration=30min, n=5,
+     the system returns exactly 5 slots within working hours sorted ascending.
+     Linked: C1, C4
+
+AC2: Calling suggest_slots twice with identical inputs returns identical output both times.
+     Linked: C1, C5, C7
+
+AC3: Given overlapping busy intervals [10:00-10:45] and [10:30-11:00],
+     no returned slot overlaps the merged block 10:00-11:00.
+     Linked: C3
+
+AC4: Given candidate_window=13:00-15:00, all returned slots start after 13:00
+     and end by 15:00.
+     Linked: C4, C5
+
+AC5: Given a 5-minute buffer and a gap between busy intervals exactly equal to duration,
+     no slot is returned for that gap because buffer eliminates it.
+     Linked: C3, C8
+
+AC6: When no valid slots exist (full schedule, duration too long, or buffer blocks all gaps),
+     the function returns an empty list without raising an exception.
+     Linked: C6, C7
+
+AC7: Given n=0, the function returns an empty list immediately.
+     Linked: C4
+
+## 6. Edge Cases
+
+EC1: All working hours blocked by busy intervals.
+     Expected: return empty list.
+     Derived from C6 (Mo, explicit edge case handling).
+
+EC2: Duration longer than any free gap in working hours.
+     Expected: return empty list.
+     Derived from C6 (Mo, explicit edge case handling).
+
+EC3: Gap between two busy intervals exactly equals duration with no buffer (valid),
+     but a buffer eliminates it (invalid).
+     Expected: slot present without buffer, absent with buffer.
+     Derived from C8 (Mo, predictable rejection).
+
+EC4: Busy intervals are unsorted and overlapping.
+     Expected: merged correctly, no slot overlaps any original busy interval.
+     Derived from C3 (Jane, automatic conflict resolution).
+
+EC5: n=0 passed as argument.
+     Expected: empty list returned immediately, no computation.
+     Derived from C4 (Jane, concise output).
+
+EC6: candidate_window is smaller than duration.
+     Expected: empty list returned.
+     Derived from C6 (Mo, explicit edge case handling).
+
+---
+
+## 7. Traceability
+
+FR1 -> C1, C9 -> AC1
+    FR2 -> C3, C8 -> AC3, AC5, EC4
+FR3 -> C8 -> AC5, EC3
+FR4 -> C4, C5 -> AC1, AC4, AC7
+FR5 -> C6, C7 -> AC6, EC1, EC2
+FR6 -> C1, C7 -> AC2
+
+---
+
+## Revision Notes
+
+
